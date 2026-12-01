@@ -1,3 +1,4 @@
+
 name: NEW HORIZON Android Build
 
 on:
@@ -14,24 +15,26 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
 
-      - name: Show project files
+      - name: Verify project
         run: |
-          find . -maxdepth 5 -type f | sort
+          java -version
+          gradle --version
+          find . -type f | sort
 
-      - name: Build APK with diagnostics
+      - name: Build APK
         run: gradle assembleDebug --stacktrace --info
 
       - name: Upload APK
