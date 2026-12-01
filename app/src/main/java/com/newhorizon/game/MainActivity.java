@@ -12,17 +12,15 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.graphics.drawable.GradientDrawable;
+import android.view.View;
 
 public class MainActivity extends Activity {
     private HorizonEngine engine;
-    private GameSurface gameSurface;
     private FrameLayout root;
     private final Handler handler = new Handler();
     
     private final int CYAN = Color.rgb(0, 217, 255);
     private final int WHITE = Color.WHITE;
-    private final int AMBER = Color.rgb(255, 180, 0);
-    private final int DARK_GLASS = Color.argb(200, 15, 20, 30);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -31,10 +29,6 @@ public class MainActivity extends Activity {
         getWindow().setNavigationBarColor(Color.BLACK);
         engine = HorizonEngine.initialize(this);
         root = new FrameLayout(this);
-        gameSurface = new GameSurface(this);
-        
-        // Add the 3D Surface FIRST so it renders behind the UI
-        root.addView(gameSurface);
         setContentView(root);
         showLoadingScreen();
     }
@@ -53,100 +47,49 @@ public class MainActivity extends Activity {
 
     private void showMainMenu() {
         root.removeAllViews();
+
+        // 1. SET THE EXACT BACKGROUND IMAGE
+        ImageView bg = new ImageView(this);
+        bg.setImageResource(R.drawable.menu_bg);
+        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        root.addView(bg, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, 
+                FrameLayout.LayoutParams.MATCH_PARENT));
+
+        // 2. CREATE INVISIBLE CLICKABLE HOTSPOTS
+        // We use margins to align them exactly with the image.
+        // (Values based on a 1920x1080 landscape screen)
         
-        // Re-add the 3D surface as the background
-        root.addView(gameSurface);
+        // Left Menu Buttons (Width ~420, Height ~85)
+        addInvisibleButton(45, 250, 400, 80, this::showWorld);      // Free Roam
+        addInvisibleButton(45, 340, 400, 80, this::showWorld);      // Races
+        addInvisibleButton(45, 430, 400, 80, this::showGarage);     // Garage
+        addInvisibleButton(45, 520, 400, 80, this::showCharacter);  // Character
+        addInvisibleButton(45, 610, 400, 80, this::showMultiplayer);// Multiplayer
+        addInvisibleButton(45, 730, 220, 80, this::showSettings);   // Settings
 
-        // Top Left: Logo
-        ImageView logo = new ImageView(this);
-        logo.setImageResource(R.drawable.logo_main);
-        logo.setScaleType(ImageView.ScaleType.FIT_START);
-        FrameLayout.LayoutParams logoParams = new FrameLayout.LayoutParams(350, 160);
-        logoParams.leftMargin = 40;
-        logoParams.topMargin = 20;
-        root.addView(logo, logoParams);
-
-        // Left Side: Main Menu Buttons
-        LinearLayout menuContainer = new LinearLayout(this);
-        menuContainer.setOrientation(LinearLayout.VERTICAL);
-        FrameLayout.LayoutParams menuParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, 
-                FrameLayout.LayoutParams.WRAP_CONTENT);
-        menuParams.leftMargin = 40;
-        menuParams.topMargin = 220; 
-        menuContainer.setLayoutParams(menuParams);
-
-        menuContainer.addView(createMenuButton("FREE ROAM", this::showWorld));
-        menuContainer.addView(createMenuButton("RACES", this::showWorld));
-        menuContainer.addView(createMenuButton("GARAGE", this::showGarage));
-        menuContainer.addView(createMenuButton("CHARACTER", this::showCharacter));
-        menuContainer.addView(createMenuButton("MULTIPLAYER", this::showMultiplayer));
-        
-        LinearLayout.LayoutParams settingsParams = new LinearLayout.LayoutParams(250, 55);
-        settingsParams.topMargin = 60;
-        Button settingsBtn = createMenuButton("SETTINGS", this::showSettings);
-        settingsBtn.setLayoutParams(settingsParams);
-        menuContainer.addView(settingsBtn);
-
-        root.addView(menuContainer);
-
-        // Top Right: Profile Panel
-        LinearLayout profilePanel = new LinearLayout(this);
-        profilePanel.setOrientation(LinearLayout.HORIZONTAL);
-        profilePanel.setGravity(Gravity.CENTER_VERTICAL);
-        
-        ImageView pfp = new ImageView(this);
-        pfp.setImageResource(R.drawable.logo_main);
-        pfp.setBackgroundColor(Color.DKGRAY);
-        LinearLayout.LayoutParams pfpParams = new LinearLayout.LayoutParams(60, 60);
-        pfpParams.rightMargin = 12;
-        profilePanel.addView(pfp, pfpParams);
-
-        LinearLayout nameLevelContainer = new LinearLayout(this);
-        nameLevelContainer.setOrientation(LinearLayout.VERTICAL);
-        TextView name = createText("EDWIN", 16, WHITE, Gravity.START);
-        name.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        TextView level = createText("LVL 24", 12, CYAN, Gravity.START);
-        nameLevelContainer.addView(name);
-        nameLevelContainer.addView(level);
-        profilePanel.addView(nameLevelContainer);
-
-        FrameLayout.LayoutParams profileParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, 
-                FrameLayout.LayoutParams.WRAP_CONTENT);
-        profileParams.gravity = Gravity.TOP | Gravity.RIGHT;
-        profileParams.rightMargin = 40;
-        profileParams.topMargin = 30;
-        root.addView(profilePanel, profileParams);
-
-        // Top Right: Currency Display
-        LinearLayout currencyPanel = new LinearLayout(this);
-        currencyPanel.setOrientation(LinearLayout.HORIZONTAL);
-        TextView cash = createText("$ 124,500", 16, WHITE, Gravity.END);
-        TextView gold = createText(" 350", 16, AMBER, Gravity.END);
-        currencyPanel.addView(cash);
-        currencyPanel.addView(gold);
-        
-        FrameLayout.LayoutParams currencyParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, 
-                FrameLayout.LayoutParams.WRAP_CONTENT);
-        currencyParams.gravity = Gravity.TOP | Gravity.RIGHT;
-        currencyParams.rightMargin = 40;
-        currencyParams.topMargin = 100;
-        root.addView(currencyPanel, currencyParams);
-        
-        // Bottom Right: "Tap to select"
-        TextView tapSelect = createText("TAP TO SELECT", 12, Color.GRAY, Gravity.END);
-        FrameLayout.LayoutParams tapParams = new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT, 
-                FrameLayout.LayoutParams.WRAP_CONTENT);
-        tapParams.gravity = Gravity.BOTTOM | Gravity.RIGHT;
-        tapParams.rightMargin = 40;
-        tapParams.bottomMargin = 30;
-        root.addView(tapSelect, tapParams);
+        // Top Right Icons (Events, Mail, Shop)
+        // (Width ~100, Height ~100)
+        addInvisibleButton(1400, 30, 100, 100, () -> {}); // Events
+        addInvisibleButton(1520, 30, 100, 100, () -> {}); // Mail
+        addInvisibleButton(1640, 30, 100, 100, () -> {}); // Shop
     }
 
-    // --- UI Helper Methods ---
+    // Helper to create a transparent button at specific coordinates
+    private void addInvisibleButton(int leftMargin, int topMargin, int width, int height, Runnable action) {
+        Button btn = new Button(this);
+        btn.setBackgroundColor(Color.TRANSPARENT); // Invisible
+        // btn.setText("X"); // Debugging: Uncomment to see where buttons are
+        
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
+        params.leftMargin = leftMargin;
+        params.topMargin = topMargin;
+        btn.setLayoutParams(params);
+        
+        btn.setOnClickListener(v -> action.run());
+        root.addView(btn);
+    }
+
     private TextView createText(String value, int size, int color, int gravity) {
         TextView text = new TextView(this);
         text.setText(value);
@@ -157,33 +100,9 @@ public class MainActivity extends Activity {
         return text;
     }
 
-    private Button createMenuButton(String label, Runnable action) {
-        Button button = new Button(this);
-        button.setText(label);
-        button.setTextColor(WHITE);
-        button.setTextSize(16);
-        button.setAllCaps(true);
-        button.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        button.setPadding(40, 0, 0, 0);
-        button.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-        button.setLetterSpacing(0.05f);
-
-        GradientDrawable shape = new GradientDrawable();
-        shape.setShape(GradientDrawable.RECTANGLE);
-        shape.setColor(DARK_GLASS); 
-        shape.setStroke(2, CYAN); 
-        shape.setCornerRadius(4f);
-        button.setBackground(shape);
-
-        button.setOnClickListener(v -> action.run());
-        
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(350, 60);
-        params.topMargin = 12;
-        button.setLayoutParams(params);
-        return button;
-    }
-
     // --- Sub-Menus ---
+    // Since we are using the image for the main menu, sub-menus will use a sleek glass panel
+
     private void showGarage() {
         engine.getScenes().changeScene(SceneManager.Scene.GARAGE);
         showPage("HORIZON GARAGE", "APEX GT", "CATEGORY: HYPERCAR",
@@ -219,7 +138,7 @@ public class MainActivity extends Activity {
     private void showMultiplayer() {
         showPage("MULTIPLAYER", "ONLINE", "CONNECTING TO SERVERS...",
                 "MODE: UNDER CONSTRUCTION",
-                "AVAILABLE IN FUTURE UPDATE", "BACK",
+                "AVAILABLE IN FUTURE UPDATE", "BACK TO MENU",
                 this::showMainMenu);
     }
 
@@ -237,31 +156,59 @@ public class MainActivity extends Activity {
                 this::showMainMenu);
     }
 
+    // Sub-menu layout
     private void showPage(String title, String line1, String line2,
                           String line3, String line4, String actionLabel,
                           Runnable action) {
         root.removeAllViews();
         
-        // Re-add 3D background for sub-menus
-        root.addView(gameSurface);
+        // Keep the menu background dimmed
+        ImageView bg = new ImageView(this);
+        bg.setImageResource(R.drawable.menu_bg);
+        bg.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bg.setAlpha(0.2f); 
+        root.addView(bg, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, 
+                FrameLayout.LayoutParams.MATCH_PARENT));
 
         LinearLayout panel = new LinearLayout(this);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setGravity(Gravity.CENTER);
         
-        panel.addView(createText(title, 32, WHITE, Gravity.CENTER));
-        panel.addView(createText(line1, 18, CYAN, Gravity.CENTER));
-        panel.addView(createText(line2, 14, WHITE, Gravity.CENTER));
-        panel.addView(createText(line3, 14, WHITE, Gravity.CENTER));
-        panel.addView(createText(line4, 14, WHITE, Gravity.CENTER));
+        panel.addView(createText(title, 40, WHITE, Gravity.CENTER));
+        panel.addView(createText(line1, 22, CYAN, Gravity.CENTER));
+        panel.addView(createText(line2, 16, WHITE, Gravity.CENTER));
+        panel.addView(createText(line3, 16, WHITE, Gravity.CENTER));
+        panel.addView(createText(line4, 16, WHITE, Gravity.CENTER));
         
-        Button actionBtn = createMenuButton(actionLabel, action);
-        actionBtn.setGravity(Gravity.CENTER); 
-        panel.addView(actionBtn);
+        // Standard UI buttons for sub-menus
+        GradientDrawable shape = new GradientDrawable();
+        shape.setShape(GradientDrawable.RECTANGLE);
+        shape.setColor(Color.argb(200, 15, 20, 30)); 
+        shape.setStroke(2, CYAN); 
+        shape.setCornerRadius(4f);
+
+        Button actionBtn = new Button(this);
+        actionBtn.setText(actionLabel);
+        actionBtn.setTextColor(WHITE);
+        actionBtn.setTextSize(16);
+        actionBtn.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        actionBtn.setBackground(shape);
+        actionBtn.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams btnParams = new LinearLayout.LayoutParams(400, 65);
+        btnParams.topMargin = 30;
+        panel.addView(actionBtn, btnParams);
         
-        Button backBtn = createMenuButton("MAIN MENU", this::showMainMenu);
-        backBtn.setGravity(Gravity.CENTER);
-        panel.addView(backBtn);
+        Button backBtn = new Button(this);
+        backBtn.setText("MAIN MENU");
+        backBtn.setTextColor(WHITE);
+        backBtn.setTextSize(16);
+        backBtn.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        backBtn.setBackground(shape);
+        backBtn.setOnClickListener(v -> showMainMenu());
+        LinearLayout.LayoutParams backParams = new LinearLayout.LayoutParams(400, 65);
+        backParams.topMargin = 15;
+        panel.addView(backBtn, backParams);
 
         root.addView(panel, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -271,13 +218,11 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (gameSurface != null) gameSurface.onPause();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        if (gameSurface != null) gameSurface.onResume();
     }
 
     @Override
@@ -285,4 +230,4 @@ public class MainActivity extends Activity {
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }
-    }
+}
