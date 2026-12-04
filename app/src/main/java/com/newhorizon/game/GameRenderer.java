@@ -23,6 +23,18 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     private int mvpMatrixHandle;
 
     private FloatBuffer cubeBuffer;
+    private volatile float[] carColor = {0.7f, 0.7f, 0.75f};
+    private volatile float fov = 45f;
+    private float orbit;
+    private int width = 1, height = 1;
+
+    public void setCarColor(int argb) {
+        carColor = new float[] {((argb >> 16) & 255) / 255f, ((argb >> 8) & 255) / 255f, (argb & 255) / 255f};
+    }
+
+    public void setFov(float degrees) {
+        fov = degrees;
+    }
     private FloatBuffer planeBuffer;
 
     private final String vertexShaderCode =
@@ -41,7 +53,7 @@ public class GameRenderer implements GLSurfaceView.Renderer {
 
     @Override
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-        GLES20.glClearColor(0.0f, 0.0f, 0.0f, 1.0f); // Black background (UI covers it)
+        GLES20.glClearColor(0.05f, 0.08f, 0.13f, 1.0f);
         GLES20.glEnable(GLES20.GL_DEPTH_TEST);
 
         // Compile Shaders
@@ -70,7 +82,15 @@ public class GameRenderer implements GLSurfaceView.Renderer {
             // Left
             -1, -1, -1,  -1, -1,  1,  -1,  1,  1,  -1,  1, -1
         };
-        cubeBuffer = createBuffer(cubeCoords);
+        float[] tris = new float[36 * 3];
+        int[] order = {0, 1, 2, 0, 2, 3};
+        for (int face = 0; face < 6; face++) {
+            for (int k = 0; k < 6; k++) {
+                int v = face * 4 + order[k];
+                System.arraycopy(cubeCoords, v * 3, tris, (face * 6 + k) * 3, 3);
+            }
+        }
+        cubeBuffer = createBuffer(tris);
 
         // Prepare Plane (Road)
         float[] planeCoords = {
@@ -83,19 +103,18 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     @Override
     public void onSurfaceChanged(GL10 gl, int width, int height) {
         GLES20.glViewport(0, 0, width, height);
-        float ratio = (float) width / height;
-        Matrix.perspectiveM(projectionMatrix, 0, 45, ratio, 0.1f, 1000f);
+        this.width = width;
+        this.height = Math.max(1, height);
     }
 
     @Override
     public void onDrawFrame(GL10 gl) {
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT | GLES20.GL_DEPTH_BUFFER_BIT);
 
-        // Camera setup (looking at the car from a 3rd person angle)
-        Matrix.setLookAtM(viewMatrix, 0, 
-                8f, 5f, 15f,   // Eye position
-                0f, 1f, 0f,    // Look at center
-                0f, 1f, 0f);   // Up vector
+        Matrix.perspectiveM(projectionMatrix, 0, fov * 0.75f, (float) width / height, 0.1f, 1000f);
+        orbit += 0.004f;
+        float ex = (float) Math.sin(orbit) * 12f, ez = (float) Math.cos(orbit) * 12f;
+        Matrix.setLookAtM(viewMatrix, 0, ex, 4.5f, ez, 0f, 0.8f, 0f, 0f, 1f, 0f);
         
         Matrix.multiplyMM(vpMatrix, 0, projectionMatrix, 0, viewMatrix, 0);
 
@@ -106,7 +125,6 @@ public class GameRenderer implements GLSurfaceView.Renderer {
     }
 
     private void drawRoad() {
-        Matrix.setIdentityM(viewMatrix, 0); // Reset temp matrix
         float[] modelMatrix = new float[16];
         float[] mvp = new float[16];
         Matrix.setIdentityM(modelMatrix, 0);
@@ -139,8 +157,8 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glEnableVertexAttribArray(positionHandle);
         GLES20.glVertexAttribPointer(positionHandle, 3, GLES20.GL_FLOAT, false, 0, cubeBuffer);
         
-        // Silver/Titanium car color
-        GLES20.glUniform4f(colorHandle, 0.7f, 0.7f, 0.75f, 1.0f); 
+        float[] cc = carColor;
+        GLES20.glUniform4f(colorHandle, cc[0], cc[1], cc[2], 1.0f);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 36);
         
         // Car Cabin (Windshield)
@@ -194,4 +212,4 @@ public class GameRenderer implements GLSurfaceView.Renderer {
         GLES20.glCompileShader(shader);
         return shader;
     }
-                                  }
+}
